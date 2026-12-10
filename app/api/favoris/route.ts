@@ -1,79 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
 
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 const prisma = new PrismaClient();
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = Number(req.nextUrl.searchParams.get("utilisateurId") || 6);
-
-    const favoris = await prisma.favori.findMany({
-      where: { utilisateurId: userId },
+    const utilisateurId = Number(req.nextUrl.searchParams.get("utilisateurId"));
+    if (!utilisateurId) {
+      return NextResponse.json({ message: "utilisateurId requis" }, { status: 400 });
+    }
+    const liste = await prisma.favori.findMany({
+      where: { utilisateurId },
       orderBy: { id: "desc" },
     });
-
-    const enrichis = await Promise.all(
-      favoris.map(async (f) => {
-        let nomService = "Service #" + f.serviceId;
-        const type = (f.typeService || "").toLowerCase();
-        const sid = f.serviceId;
-
-        try {
-          if (
-            type.includes("sejour") ||
-            type.includes("hotel") ||
-            type.includes("etab")
-          ) {
-            const e = await prisma.etablissement.findUnique({
-              where: { id: sid },
-            });
-            if (e?.nom) nomService = e.nom;
-          } else if (type.includes("voiture")) {
-            const v = await prisma.voiture.findUnique({ where: { id: sid } });
-            if (v) {
-              nomService =
-                [(v as any).marque, (v as any).modele]
-                  .filter(Boolean)
-                  .join(" ") ||
-                (v as any).nom ||
-                nomService;
-            }
-          } else if (type.includes("cinema") || type.includes("film")) {
-            const film = await prisma.film.findUnique({ where: { id: sid } });
-            if (film)
-              nomService =
-                (film as any).titre || (film as any).nom || nomService;
-          } else if (type.includes("attraction")) {
-            const a = await prisma.attraction.findUnique({
-              where: { id: sid },
-            });
-            if (a?.nom) nomService = a.nom;
-          } else if (type.includes("even")) {
-            const ev = await prisma.evenement.findUnique({
-              where: { id: sid },
-            });
-            if (ev?.nom) nomService = ev.nom;
-          }
-        } catch {
-          /* ignore */
-        }
-
-        return {
-          id: f.id,
-          typeService: f.typeService,
-          idService: f.serviceId,
-          serviceId: f.serviceId,
-          nomService,
-          createdAt: f.dateAjout,
-        };
-      })
-    );
-
-    return NextResponse.json(enrichis);
+    return NextResponse.json(liste);
   } catch (e: any) {
-    console.error("GET favoris", e);
     return NextResponse.json(
-      { message: e?.message || "Erreur GET" },
+      { message: "Erreur favoris", detail: String(e?.message || e) },
       { status: 500 }
     );
   }
@@ -82,34 +28,28 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const utilisateurId = Number(
-      body.utilisateurId || body.idUtilisateur || 6
-    );
-    const typeService = String(body.typeService || body.type || "");
-    const serviceId = Number(
-      body.serviceId || body.idService || 0
-    );
+    const utilisateurId = Number(body.utilisateurId);
+    const serviceId = Number(body.serviceId);
+    const typeService = String(body.typeService || "");
 
-    if (!typeService || !serviceId) {
-      return NextResponse.json(
-        { message: "typeService ou serviceId manquant" },
-        { status: 400 }
-      );
+    if (!utilisateurId || !serviceId || !typeService) {
+      return NextResponse.json({ message: "Champs manquants" }, { status: 400 });
+    }
+
+    const existing = await prisma.favori.findFirst({
+      where: { utilisateurId, serviceId, typeService },
+    });
+    if (existing) {
+      return NextResponse.json(existing);
     }
 
     const created = await prisma.favori.create({
-      data: {
-        utilisateurId,
-        typeService,
-        serviceId,
-      },
+      data: { utilisateurId, serviceId, typeService },
     });
-
     return NextResponse.json(created);
   } catch (e: any) {
-    console.error("POST favoris", e);
     return NextResponse.json(
-      { message: e?.message || "Erreur création favori" },
+      { message: "Ajout favori impossible", detail: String(e?.message || e) },
       { status: 500 }
     );
   }
@@ -117,24 +57,15 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const id = Number(req.nextUrl.searchParams.get("id") || 0);
-    const utilisateurId = Number(
-      req.nextUrl.searchParams.get("utilisateurId") || 6
-    );
-
+    const id = Number(req.nextUrl.searchParams.get("id"));
     if (!id) {
-      return NextResponse.json({ message: "id manquant" }, { status: 400 });
+      return NextResponse.json({ message: "id requis" }, { status: 400 });
     }
-
-    await prisma.favori.deleteMany({
-      where: { id, utilisateurId },
-    });
-
+    await prisma.favori.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e: any) {
-    console.error("DELETE favoris", e);
     return NextResponse.json(
-      { message: e?.message || "Erreur DELETE" },
+      { message: "Suppression impossible", detail: String(e?.message || e) },
       { status: 500 }
     );
   }

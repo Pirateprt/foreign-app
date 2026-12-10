@@ -1,30 +1,25 @@
+import { NextRequest, NextResponse } from "next/server";
+import { PrismaClient } from "@prisma/client";
 
-import { NextResponse } from "next/server";
-import { prisma } from "../../lib/prisma";
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+const prisma = new PrismaClient();
+
+export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const utilisateurId = searchParams.get("utilisateurId");
-
+    const utilisateurId = Number(req.nextUrl.searchParams.get("utilisateurId"));
     if (!utilisateurId) {
-      return NextResponse.json(
-        { error: "utilisateurId requis." },
-        { status: 400 }
-      );
+      return NextResponse.json({ message: "utilisateurId requis" }, { status: 400 });
     }
-
-    const reservations = await prisma.reservation.findMany({
-
-      where: { utilisateurId: Number(utilisateurId) },
-      orderBy: { dateReservation: "desc" },
+    const liste = await prisma.reservation.findMany({
+      where: { utilisateurId },
+      orderBy: { id: "desc" },
     });
-
-    return NextResponse.json({ reservations });
-  } catch (error) {
-    console.error(error);
+    return NextResponse.json(liste);
+  } catch (e: any) {
     return NextResponse.json(
-      { error: "Erreur lors de la récupération des réservations." },
+      { message: "Erreur", detail: String(e?.message || e) },
       { status: 500 }
     );
   }
