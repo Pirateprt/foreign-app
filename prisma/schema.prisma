@@ -1,6 +1,7 @@
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -18,7 +19,8 @@ model Utilisateur {
   role                String      @default("voyageur")
   niveauForeignGold   Int         @default(0)
   soldePortefeuille   Float       @default(0)
-
+  pointsConvertis     Int         @default(0)
+  points              Int         @default(0)
   dateInscription     DateTime    @default(now())
   genre               String?
   dateNaissance       String?
