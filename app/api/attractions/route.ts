@@ -1,96 +1,38 @@
+import { NextRequest, NextResponse } from "next/server";
+import { PrismaClient } from "@prisma/client";
 
-import { NextResponse } from "next/server";
-import { prisma } from "../../lib/prisma";
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export async function GET() {
+const prisma = new PrismaClient();
+
+export async function GET(req: NextRequest) {
   try {
-    const liste = await prisma.attraction.findMany({ orderBy: { id: "desc" } });
-    return NextResponse.json({ attractions: liste });
-  } catch (error) {
-    return NextResponse.json(
-      { error: "Erreur chargement.", details: String(error) },
-      { status: 500 }
-    );
-  }
-}
-
-export async function POST(request: 
-
-Request) {
-  try {
-    const body = await request.json();
-    const { nom, ville, prix, description, imageUrl } = body;
-
-    if (!nom || !ville || !prix) {
-      return NextResponse.json(
-        { error: "Nom, ville et prix sont obligatoires." },
-        { status: 400 }
-      );
-    }
-
-    const item = await prisma.attraction.create({
-      data: {
-        nom: String(nom).trim(),
-        ville: String(ville).trim(),
-        prix: Number(prix),
-        description: description ? 
-
-String(description) : null,
-        imageUrl: imageUrl ? String(imageUrl) : null,
-      } as any,
+    const ville = req.nextUrl.searchParams.get("ville") || "";
+    const liste = await prisma.attraction.findMany({
+      where: ville
+        ? { ville: { contains: ville } }
+        : undefined,
+      orderBy: { id: "desc" },
     });
-
-    return NextResponse.json({ message: "Attraction ajoutée", item }, { status: 201 });
-  } catch (error) {
+    return NextResponse.json(liste);
+  } catch (e: any) {
     return NextResponse.json(
-      { error: "Erreur ajout.", details: String(error) },
+      { message: "Erreur attractions", detail: String(e?.message || e) },
       { status: 500 }
     );
   }
 }
 
-export async function PUT(request: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-
-    const { id, nom, ville, prix, description, imageUrl } = body;
-    if (!id) return NextResponse.json({ error: "id requis." }, { status: 400 });
-
-    const data: any = {};
-    if (nom !== undefined) data.nom = String(nom).trim();
-    if (ville !== undefined) data.ville = String(ville).trim();
-    if (prix !== undefined) data.prix = Number(prix);
-    if (description !== undefined)
-      data.description = description ? String(description) : null;
-    if (imageUrl !== undefined)
-      data.imageUrl = imageUrl ? String(imageUrl) : null;
-
-    const updated = await prisma.attraction.update({
-
-      where: { id: Number(id) },
-      data,
-    });
-    return NextResponse.json({ message: "Attraction modifiée", item: updated });
-  } catch (error) {
+    const body = await req.json();
+    const created = await prisma.attraction.create({ data: body });
+    return NextResponse.json(created);
+  } catch (e: any) {
     return NextResponse.json(
-      { error: "Erreur modification.", details: String(error) },
+      { message: "Création impossible", detail: String(e?.message || e) },
       { status: 500 }
     );
   }
-}
-
-export async function DELETE(request: Request) {
-  try {
-    const { id } = await request.json();
-    if (!id) return NextResponse.json({ error: "id requis." }, { status: 400 });
-    await prisma.attraction.delete({ where: { 
-
-id: Number(id) } });
-    return NextResponse.json({ message: "Attraction supprimée" });
-  } catch (error) {
-    return NextResponse.json(
-      { error: "Erreur suppression.", details: String(error) },
-      { status: 500 }
-    );
-  }
-}
+ }
